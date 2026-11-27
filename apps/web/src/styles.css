@@ -1,0 +1,152 @@
+@import "tailwindcss";
+@import "@fontsource-variable/overpass";
+@import "@fontsource/overpass-mono/400.css";
+
+/*
+ * A signal box. Two apps sit either side of a dark track diagram: each deal's row in the CRM is
+ * level with its row on the boards, and messages travel along that row's track. The strip is the
+ * one loud thing; the rest is quiet paper and ink. One family, Overpass (highway-sign lettering);
+ * its mono cut appears only for real HTTP detail.
+ */
+@theme {
+  --font-sans: "Overpass Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Overpass Mono", ui-monospace, monospace;
+
+  --color-page: #e8eceb;
+  --color-paper: #fbfcfb;
+  --color-ink: #1c2321;
+  --color-ink-soft: #55615d;
+  --color-ink-faint: #8a9692;
+  --color-line: #cfd7d4;
+  --color-line-soft: #e1e7e5;
+
+  --color-strip: #263330;
+  --color-strip-deep: #1d2826;
+  --color-track: #8fa39c;
+  --color-token: #f4f7f5;
+  --color-amber: #f0b429;
+  --color-clear: #3fbf7f;
+  --color-stop: #e5484d;
+
+  --color-crm: #3657c8;
+  --color-crm-wash: #e8edfa;
+  --color-boards: #0d7f73;
+  --color-boards-wash: #e2f2ef;
+
+  --color-good: #1d7f4e;
+  --color-warn: #9a6400;
+  --color-bad: #c22f34;
+}
+
+@layer base {
+  html {
+    background: var(--color-page);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    min-height: 100dvh;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-crm);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+}
+
+/* An app window on the page. */
+.window {
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  box-shadow:
+    0 1px 0 rgb(28 35 33 / 0.04),
+    0 10px 30px -18px rgb(28 35 33 / 0.45);
+}
+
+/* The track diagram between the apps. */
+.strip {
+  background: var(--color-strip);
+  color: var(--color-token);
+  background-image: linear-gradient(
+    90deg,
+    transparent calc(50% - 1px),
+    rgb(143 163 156 / 0.35) 50%,
+    transparent calc(50% + 1px)
+  );
+}
+
+.track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--color-track);
+  opacity: 0.55;
+}
+.track[data-state="differs"],
+.track[data-state="only-crm"],
+.track[data-state="only-boards"],
+.track[data-state="duplicate"],
+.track[data-state="deleted"] {
+  background: repeating-linear-gradient(90deg, var(--color-stop) 0 6px, transparent 6px 11px);
+  opacity: 1;
+}
+.track[data-state="held"] {
+  background: var(--color-stop);
+  opacity: 1;
+}
+.track[data-state="working"],
+.track[data-state="waiting"],
+.track[data-state="queued"] {
+  background: var(--color-amber);
+  opacity: 0.9;
+}
+
+.packet {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 999px;
+  pointer-events: none;
+  will-change: left, opacity;
+}
+
+/* A field the two apps disagree on. */
+.differs {
+  background: #fde3e3;
+  box-shadow: inset 0 0 0 1px rgb(229 72 77 / 0.55);
+  border-radius: 4px;
+}
+
+.pill {
+  display: inline-block;
+  padding: 0 0.5em;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .packet {
+    display: none;
+  }
+}

@@ -1,0 +1,371 @@
+{
+  "version": 1,
+  "activeMinutes": 45,
+  "firstSeed": 1,
+  "allOn": {
+    "runs": 2000,
+    "failedRuns": 0,
+    "byInvariant": {
+      "one-to-one": 0,
+      "in-step": 0,
+      "no-lost-edits": 0,
+      "settles": 0,
+      "no-forged-data": 0,
+      "polite": 0
+    },
+    "example": null,
+    "examples": {},
+    "totals": {
+      "actions": 135372,
+      "edits": 260346,
+      "requests": 832193,
+      "writes": 111995,
+      "creates": 19978,
+      "conflicts": 6343,
+      "changedMeanwhile": 370,
+      "rateLimited": 791,
+      "noAnswer": 29067,
+      "retries": 62641,
+      "repeatsSkipped": 13484,
+      "refused": 1697,
+      "foundExisting": 398,
+      "deadLetters": 587,
+      "events": 2215763
+    },
+    "faults": {
+      "repeated-webhooks": 981,
+      "late-webhooks": 1015,
+      "lost-webhooks": 769,
+      "lost-answers": 813,
+      "lost-requests": 616,
+      "boards-down": 568,
+      "crm-down": 387,
+      "boards-busy": 592,
+      "crm-busy": 287,
+      "sync-crash": 592,
+      "forged-webhooks": 582
+    }
+  },
+  "safeguards": [
+    {
+      "id": "verifySignatures",
+      "label": "Check each webhook is genuine",
+      "protects": "cost",
+      "runs": 300,
+      "failedRuns": 0,
+      "byInvariant": {
+        "one-to-one": 0,
+        "in-step": 0,
+        "no-lost-edits": 0,
+        "settles": 0,
+        "no-forged-data": 0,
+        "polite": 0
+      },
+      "example": null,
+      "examples": {},
+      "requests": 124245,
+      "baselineRequests": 123572
+    },
+    {
+      "id": "dedupeEvents",
+      "label": "Skip repeated webhooks",
+      "protects": "cost",
+      "runs": 300,
+      "failedRuns": 0,
+      "byInvariant": {
+        "one-to-one": 0,
+        "in-step": 0,
+        "no-lost-edits": 0,
+        "settles": 0,
+        "no-forged-data": 0,
+        "polite": 0
+      },
+      "example": null,
+      "examples": {},
+      "requests": 126681,
+      "baselineRequests": 123572
+    },
+    {
+      "id": "fetchLatest",
+      "label": "Read the latest record, not the webhook",
+      "protects": "data",
+      "runs": 300,
+      "failedRuns": 147,
+      "byInvariant": {
+        "one-to-one": 0,
+        "in-step": 9,
+        "no-lost-edits": 147,
+        "settles": 10,
+        "no-forged-data": 0,
+        "polite": 0
+      },
+      "example": {
+        "seed": 1,
+        "invariant": "no-lost-edits",
+        "text": "The owner of \"Juniper Solar expansion (v4)\" should be Daniel Tan (the latest edit, made in the boards), but the CRM has Mei Ling Wong."
+      },
+      "examples": {
+        "no-lost-edits": {
+          "seed": 1,
+          "invariant": "no-lost-edits",
+          "text": "The owner of \"Juniper Solar expansion (v4)\" should be Daniel Tan (the latest edit, made in the boards), but the CRM has Mei Ling Wong."
+        },
+        "in-step": {
+          "seed": 46,
+          "invariant": "in-step",
+          "text": "\"Pinewood Learning pilot (v6)\" differs: amount is RM 138,000 in the CRM but RM 72,500 on the boards."
+        },
+        "settles": {
+          "seed": 46,
+          "invariant": "settles",
+          "text": "After the failures stopped, the sync was still busy: it never went quiet."
+        }
+      },
+      "requests": 350087,
+      "baselineRequests": 123572
+    },
+    {
+      "id": "onePerRecord",
+      "label": "One change per deal at a time",
+      "protects": "data",
+      "runs": 300,
+      "failedRuns": 21,
+      "byInvariant": {
+        "one-to-one": 5,
+        "in-step": 0,
+        "no-lost-edits": 17,
+        "settles": 0,
+        "no-forged-data": 0,
+        "polite": 0
+      },
+      "example": {
+        "seed": 25,
+        "invariant": "no-lost-edits",
+        "text": "The name of \"Bluestone Builders pilot (v8)\" should be Bluestone Builders pilot (v3) (the latest edit, made in the boards), but the CRM has Bluestone Builders pilot (v8)."
+      },
+      "examples": {
+        "no-lost-edits": {
+          "seed": 25,
+          "invariant": "no-lost-edits",
+          "text": "The name of \"Bluestone Builders pilot (v8)\" should be Bluestone Builders pilot (v3) (the latest edit, made in the boards), but the CRM has Bluestone Builders pilot (v8)."
+        },
+        "one-to-one": {
+          "seed": 44,
+          "invariant": "one-to-one",
+          "text": "Deal \"Kampung Craft Beer upgrade (v5)\" (D-1011) has no board item."
+        }
+      },
+      "requests": 132988,
+      "baselineRequests": 123572
+    },
+    {
+      "id": "echoSuppression",
+      "label": "Recognise its own changes",
+      "protects": "data",
+      "runs": 300,
+      "failedRuns": 299,
+      "byInvariant": {
+        "one-to-one": 10,
+        "in-step": 22,
+        "no-lost-edits": 282,
+        "settles": 296,
+        "no-forged-data": 0,
+        "polite": 0
+      },
+      "example": {
+        "seed": 1,
+        "invariant": "no-lost-edits",
+        "text": "The owner of \"Pinewood Learning new site (v4)\" should be Ravi Kumar (the latest edit, made in the boards), but the CRM has Mei Ling Wong."
+      },
+      "examples": {
+        "no-lost-edits": {
+          "seed": 1,
+          "invariant": "no-lost-edits",
+          "text": "The owner of \"Pinewood Learning new site (v4)\" should be Ravi Kumar (the latest edit, made in the boards), but the CRM has Mei Ling Wong."
+        },
+        "settles": {
+          "seed": 1,
+          "invariant": "settles",
+          "text": "After the failures stopped, the sync was still busy: it never went quiet."
+        },
+        "one-to-one": {
+          "seed": 15,
+          "invariant": "one-to-one",
+          "text": "Board item \"Orchid Freight rollout\" (I-5014) isn't linked to any deal."
+        },
+        "in-step": {
+          "seed": 15,
+          "invariant": "in-step",
+          "text": "\"Orchid Freight pilot (v6)\" differs: close date is 8 Dec 2026 in the CRM but 29 Jan 2027 on the boards."
+        }
+      },
+      "requests": 6499918,
+      "baselineRequests": 123572
+    },
+    {
+      "id": "fieldMerge",
+      "label": "Merge field by field",
+      "protects": "data",
+      "runs": 300,
+      "failedRuns": 66,
+      "byInvariant": {
+        "one-to-one": 0,
+        "in-step": 0,
+        "no-lost-edits": 66,
+        "settles": 0,
+        "no-forged-data": 0,
+        "polite": 0
+      },
+      "example": {
+        "seed": 6,
+        "invariant": "no-lost-edits",
+        "text": "The close date of \"Kestrel Logistics support plan (v6)\" should be 16 Feb 2027 (the latest edit, made in the boards), but the CRM has 18 Feb 2027."
+      },
+      "examples": {
+        "no-lost-edits": {
+          "seed": 6,
+          "invariant": "no-lost-edits",
+          "text": "The close date of \"Kestrel Logistics support plan (v6)\" should be 16 Feb 2027 (the latest edit, made in the boards), but the CRM has 18 Feb 2027."
+        }
+      },
+      "requests": 123408,
+      "baselineRequests": 123572
+    },
+    {
+      "id": "idempotentCreate",
+      "label": "Remember what it created",
+      "protects": "data",
+      "runs": 300,
+      "failedRuns": 295,
+      "byInvariant": {
+        "one-to-one": 295,
+        "in-step": 129,
+        "no-lost-edits": 130,
+        "settles": 0,
+        "no-forged-data": 0,
+        "polite": 0
+      },
+      "example": {
+        "seed": 1,
+        "invariant": "one-to-one",
+        "text": "Deal \"Juniper Solar expansion (v4)\" (D-1015) has no board item."
+      },
+      "examples": {
+        "one-to-one": {
+          "seed": 1,
+          "invariant": "one-to-one",
+          "text": "Deal \"Juniper Solar expansion (v4)\" (D-1015) has no board item."
+        },
+        "in-step": {
+          "seed": 1,
+          "invariant": "in-step",
+          "text": "\"Bluestone Builders rollout\" differs: stage is Lost in the CRM but Proposal on the boards; owner is Daniel Tan in the CRM but Ravi Kumar on the boards."
+        },
+        "no-lost-edits": {
+          "seed": 1,
+          "invariant": "no-lost-edits",
+          "text": "The stage of \"Bluestone Builders rollout\" should be Proposal (the latest edit, made in the boards), but the CRM has Lost."
+        }
+      },
+      "requests": 155598,
+      "baselineRequests": 123572
+    },
+    {
+      "id": "conditionalWrites",
+      "label": "Don't overwrite a newer change",
+      "protects": "data",
+      "runs": 300,
+      "failedRuns": 28,
+      "byInvariant": {
+        "one-to-one": 0,
+        "in-step": 0,
+        "no-lost-edits": 28,
+        "settles": 0,
+        "no-forged-data": 0,
+        "polite": 0
+      },
+      "example": {
+        "seed": 10,
+        "invariant": "no-lost-edits",
+        "text": "The name of \"Riverbend Vets annual contract (v2)\" should be Riverbend Vets annual contract (v3) (the latest edit, made in the boards), but the CRM has Riverbend Vets annual contract (v2)."
+      },
+      "examples": {
+        "no-lost-edits": {
+          "seed": 10,
+          "invariant": "no-lost-edits",
+          "text": "The name of \"Riverbend Vets annual contract (v2)\" should be Riverbend Vets annual contract (v3) (the latest edit, made in the boards), but the CRM has Riverbend Vets annual contract (v2)."
+        }
+      },
+      "requests": 123375,
+      "baselineRequests": 123572
+    },
+    {
+      "id": "backoff",
+      "label": "Wait when asked, and back off",
+      "protects": "apps",
+      "runs": 300,
+      "failedRuns": 18,
+      "byInvariant": {
+        "one-to-one": 0,
+        "in-step": 0,
+        "no-lost-edits": 0,
+        "settles": 0,
+        "no-forged-data": 0,
+        "polite": 18
+      },
+      "example": {
+        "seed": 32,
+        "invariant": "polite",
+        "text": "An app blocked the sync 1 time for ignoring its rate limits."
+      },
+      "examples": {
+        "polite": {
+          "seed": 32,
+          "invariant": "polite",
+          "text": "An app blocked the sync 1 time for ignoring its rate limits."
+        }
+      },
+      "requests": 133893,
+      "baselineRequests": 123572
+    },
+    {
+      "id": "catchUp",
+      "label": "Catch up on missed changes",
+      "protects": "data",
+      "runs": 300,
+      "failedRuns": 78,
+      "byInvariant": {
+        "one-to-one": 32,
+        "in-step": 60,
+        "no-lost-edits": 60,
+        "settles": 0,
+        "no-forged-data": 0,
+        "polite": 0
+      },
+      "example": {
+        "seed": 1,
+        "invariant": "in-step",
+        "text": "\"Sungai Fresh Market pilot (v9)\" differs: stage is New in the CRM but Qualified on the boards; close date is 28 Apr 2027 in the CRM but 14 Feb 2027 on the boards."
+      },
+      "examples": {
+        "in-step": {
+          "seed": 1,
+          "invariant": "in-step",
+          "text": "\"Sungai Fresh Market pilot (v9)\" differs: stage is New in the CRM but Qualified on the boards; close date is 28 Apr 2027 in the CRM but 14 Feb 2027 on the boards."
+        },
+        "no-lost-edits": {
+          "seed": 1,
+          "invariant": "no-lost-edits",
+          "text": "The stage of \"Sungai Fresh Market pilot (v9)\" should be New (the latest edit, made in the CRM), but the boards has Qualified."
+        },
+        "one-to-one": {
+          "seed": 8,
+          "invariant": "one-to-one",
+          "text": "Deal \"Pinewood Learning expansion\" (D-1007) has no board item."
+        }
+      },
+      "requests": 115915,
+      "baselineRequests": 123572
+    }
+  ]
+}

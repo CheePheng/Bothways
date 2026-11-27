@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint, typecheck, test, proof, build, smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit, scenario and random-run tests
+        run: npm test
+
+      # The runs are deterministic, so the published numbers must be exactly what the code
+      # produces. A difference is reported as an annotation on the run page.
+      - name: Regenerate the proof and compare
+        run: |
+          npm run proof
+          if ! git diff --stat --exit-code -- data/proof.json; then
+            echo "::error file=data/proof.json::Differs from what npm run proof writes. Run it and commit the result."
+            exit 1
+          fi
+
+      - name: Build the demo
+        run: npm run build
+
+      - name: Smoke test in a browser
+        run: |
+          npx playwright install --with-deps chromium
+          (cd apps/web && npx vite preview --port 4173 --strictPort > preview.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:4173/ && break; sleep 1; done
+          npm run e2e -w @bothways/web -- http://localhost:4173/
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-screenshots
+          path: apps/web/test-results/smoke
+          if-no-files-found: ignore

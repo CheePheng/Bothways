@@ -1,0 +1,37 @@
+{
+  "name": "bothways",
+  "private": true,
+  "description": "A two-way sync between a sales CRM and project boards that stays correct when webhooks repeat, arrive out of order or go missing, APIs rate-limit or go down, and both sides change at once. Runs in a deterministic simulator you can break on purpose.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "check": "npm run lint && npm run typecheck && npm run test",
+    "proof": "tsx scripts/proof.ts",
+    "dev": "npm run dev --workspace @bothways/web",
+    "build": "npm run build --workspace @bothways/web",
+    "replay": "tsx scripts/replay.ts"
+  },
+  "overrides": {
+    "vite": "8.3.8"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
+    "@types/node": "^24.0.0",
+    "fast-check": "^4.3.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1"
+  }
+}
