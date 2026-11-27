@@ -171,7 +171,7 @@ export class SyncEngine {
           at,
           "refused",
           "warn",
-          `Refused a webhook claiming to be from ${APP_LABEL[app]}`,
+          `Ignored a fake notice that claimed to come from ${APP_LABEL[app]}`,
           {
             detail: `401: signature ${check}`,
             app,
@@ -202,11 +202,17 @@ export class SyncEngine {
       const expires = this.store.seenEvents.get(key);
       if (expires !== undefined && expires > at) {
         this.stats.repeatsSkipped++;
-        this.emit(at, "repeat", "info", `Skipped a repeated webhook from ${APP_LABEL[app]}`, {
-          detail: `event ${event.eventId} already handled`,
-          app,
-          ...(app === "crm" ? { crmId: recordId } : { boardsId: recordId }),
-        });
+        this.emit(
+          at,
+          "repeat",
+          "info",
+          `Ignored a repeated notice from ${APP_LABEL[app]}: it was already handled`,
+          {
+            detail: `event ${event.eventId} already handled`,
+            app,
+            ...(app === "crm" ? { crmId: recordId } : { boardsId: recordId }),
+          },
+        );
         return json(200, { ok: true, duplicate: true });
       }
       this.store.seenEvents.set(key, at + this.config.dedupeTtlMs);
@@ -223,11 +229,17 @@ export class SyncEngine {
     }
     const hint: Hint = { app, type: event.type, changes, occurredAt: event.occurredAt };
     this.enqueue(app, recordId, event.type, at, app, hint);
-    this.emit(at, "accepted", "info", `Webhook from ${APP_LABEL[app]}: ${event.type}`, {
-      detail: `event ${event.eventId}`,
-      app,
-      ...(app === "crm" ? { crmId: recordId } : { boardsId: recordId }),
-    });
+    this.emit(
+      at,
+      "accepted",
+      "info",
+      `Notice from ${APP_LABEL[app]}: ${NOTICE[event.type] ?? event.type}`,
+      {
+        detail: `event ${event.eventId}`,
+        app,
+        ...(app === "crm" ? { crmId: recordId } : { boardsId: recordId }),
+      },
+    );
     return json(200, { ok: true });
   }
 
@@ -322,7 +334,7 @@ export class SyncEngine {
     if (!held) return;
     this.store.held.delete(key);
     this.enqueue(held.app, held.recordId, "released", at, "check");
-    this.emit(at, "released", "info", "Trying the held record again", {
+    this.emit(at, "released", "info", "Trying again now that a person has decided", {
       app: held.app,
       ...(held.app === "crm" ? { crmId: held.recordId } : { boardsId: held.recordId }),
     });
@@ -376,7 +388,7 @@ export class SyncEngine {
       if (!(error instanceof MappingError)) throw error;
       outcome = {
         kind: "hold",
-        reason: `${capitalise(APP_LABEL[error.app])} has ${FIELD_LABEL[error.field]} "${error.value}", which has no match in the other app`,
+        reason: mappingReason(error),
         detail: error.message,
       };
     }
@@ -417,7 +429,7 @@ export class SyncEngine {
           since: at,
         });
         this.stats.held++;
-        this.emit(at, "held", "bad", `Needs a person: ${outcome.reason}`, {
+        this.emit(at, "held", "bad", `Needs your decision: ${outcome.reason}`, {
           detail: outcome.detail,
           app: work.app,
           ...(work.app === "crm" ? { crmId: work.recordId } : { boardsId: work.recordId }),
@@ -450,7 +462,7 @@ export class SyncEngine {
         at,
         "gave-up",
         "bad",
-        `Gave up after ${work.attempts} tries: ${outcome.reason}. ${this.sg.catchUp ? "Catch-up will fix it later." : "Nothing will retry it."}`,
+        `${outcome.reason}, ${work.attempts} times in a row. Stopped trying for now: ${this.sg.catchUp ? "the 10-minute check will finish the job." : "nothing will try again."}`,
         { detail: outcome.detail, ...ids },
       );
       return;
@@ -463,7 +475,7 @@ export class SyncEngine {
       at,
       "waiting",
       "warn",
-      `${outcome.reason}. ${wait === 0 ? "Trying again straight away" : `Trying again in ${seconds} s`} (try ${work.attempts + 1} of ${this.config.maxAttempts}).`,
+      `${outcome.reason}. ${wait === 0 ? "Trying again straight away." : `Trying again in ${seconds} s.`}`,
       { detail: outcome.detail, ...ids },
     );
   }
@@ -524,7 +536,7 @@ export class SyncEngine {
           if (linked && linked.boardsId !== item.id) {
             return {
               kind: "hold",
-              reason: `Two board items point at the same deal "${deal.title}"`,
+              reason: `Two items on the project board belong to the same deal, "${deal.title}"`,
               detail: `items ${linked.boardsId} and ${item.id} both have crm_id ${crmId}`,
             };
           }
@@ -536,7 +548,7 @@ export class SyncEngine {
               yield* this.say(
                 "found-existing",
                 "good",
-                `Found the board item it had created for "${deal.title}" (the answer was lost). Linked it instead of creating another.`,
+                `Found "${deal.title}" already saved on the project board (its reply was lost). Linked it instead of adding it twice.`,
                 { crmId, boardsId: item.id },
               );
             }
@@ -557,7 +569,7 @@ export class SyncEngine {
             yield* this.say(
               "found-existing",
               "good",
-              `Found the deal it had created for "${item.name}" (the answer was lost). Linked it instead of creating another.`,
+              `Found "${item.name}" already saved in the CRM (its reply was lost). Linked it instead of adding it twice.`,
               { crmId: deal.id, boardsId: item.id },
             );
           }
@@ -567,14 +579,17 @@ export class SyncEngine {
 
     if (deal && !item) {
       if (boardsId !== undefined && this.store.pairs.has(deal.id)) {
-        return { kind: "hold", reason: `The board item linked to "${deal.title}" is missing` };
+        return {
+          kind: "hold",
+          reason: `The project board item for "${deal.title}" has disappeared`,
+        };
       }
       if (deal.archived) return DONE;
       return yield* this.createOnBoards(work, deal);
     }
     if (item && !deal) {
       if (crmId !== undefined && this.store.pairs.has(crmId)) {
-        return { kind: "hold", reason: `The deal linked to "${item.name}" is missing in the CRM` };
+        return { kind: "hold", reason: `The CRM deal for "${item.name}" has disappeared` };
       }
       if (item.archived) return DONE;
       return yield* this.createInCrm(work, item);
@@ -609,7 +624,7 @@ export class SyncEngine {
       if (at < settled) {
         return fail({
           kind: "again",
-          reason: `Waiting for ${APP_LABEL[target]}'s search to catch up before creating again`,
+          reason: `Making sure ${APP_LABEL[target]} didn't already save it before trying again`,
           at: settled,
         });
       }
@@ -630,7 +645,7 @@ export class SyncEngine {
       yield* this.say(
         "found-existing",
         "good",
-        `The boards already had "${deal.title}" from a try whose answer was lost. Linked it instead of creating a second one.`,
+        `The project board had already saved "${deal.title}", but its reply was lost. Linked it instead of adding it twice.`,
         { crmId: deal.id, boardsId: item.id },
       );
       return yield* this.syncPair(work, deal, item);
@@ -650,7 +665,7 @@ export class SyncEngine {
     this.store.link(deal.id, item.id, values, { crm: seenOf(deal), boards: seenOf(item) });
     this.store.pendingCreates.delete(key);
     this.stats.creates++;
-    yield* this.say("created", "good", `Created "${deal.title}" on the boards`, {
+    yield* this.say("created", "good", `Added "${deal.title}" to the project board`, {
       crmId: deal.id,
       boardsId: item.id,
       detail: `POST /items -> 201 ${item.id}`,
@@ -670,7 +685,7 @@ export class SyncEngine {
       yield* this.say(
         "found-existing",
         "good",
-        `The CRM already had "${item.name}" from a try whose answer was lost. Linked it instead of creating a second one.`,
+        `The CRM had already saved "${item.name}", but its reply was lost. Linked it instead of adding it twice.`,
         { crmId: deal.id, boardsId: item.id },
       );
       return yield* this.syncPair(work, deal, item);
@@ -688,7 +703,7 @@ export class SyncEngine {
     this.store.link(deal.id, item.id, values, { crm: seenOf(deal), boards: seenOf(item) });
     this.store.pendingCreates.delete(key);
     this.stats.creates++;
-    yield* this.say("created", "good", `Created "${item.name}" in the CRM`, {
+    yield* this.say("created", "good", `Added "${item.name}" to the CRM`, {
       crmId: deal.id,
       boardsId: item.id,
       detail: `POST /deals -> 201 ${deal.id}`,
@@ -716,7 +731,7 @@ export class SyncEngine {
         yield* this.say(
           "archived",
           "good",
-          `"${deal.title}" was deleted in the CRM, so it was archived on the boards`,
+          `"${deal.title}" was deleted in the CRM, so it was archived on the project board`,
           { crmId: deal.id, boardsId: item.id },
         );
       }
@@ -727,7 +742,7 @@ export class SyncEngine {
     if (item.archived) {
       return {
         kind: "hold",
-        reason: `"${item.name}" was archived on the boards but is still open in the CRM`,
+        reason: `"${item.name}" was archived on the project board but is still open in the CRM`,
       };
     }
 
@@ -779,7 +794,7 @@ export class SyncEngine {
               yield* this.say(
                 "conflict",
                 "warn",
-                `Both apps changed the ${FIELD_LABEL[f]} of "${deal.title}". The later edit wins: ${describeValue(f, value, this.m)}, from ${APP_LABEL[winner]}.`,
+                `Two people changed the ${FIELD_LABEL[f]} of "${deal.title}". Kept the later edit: ${describeValue(f, value, this.m)}, made in ${APP_LABEL[winner]}.`,
                 {
                   crmId: deal.id,
                   boardsId: item.id,
@@ -808,8 +823,8 @@ export class SyncEngine {
           "nothing-to-do",
           "info",
           echo
-            ? `Its own change to "${deal.title}" came back from ${APP_LABEL[work.origin as AppName]}. Nothing differs, so it stops there.`
-            : `"${deal.title}" already matches in both apps`,
+            ? `Checked "${deal.title}" again after the copy: both apps match.`
+            : `Checked "${deal.title}": both apps already match.`,
           { crmId: deal.id, boardsId: item.id },
         );
       }
@@ -889,7 +904,7 @@ export class SyncEngine {
       yield* this.say(
         "copied",
         "good",
-        `Copied the ${listFields(fields)} of ${target === "crm" ? `deal ${pair.crmId}` : `item ${pair.boardsId}`} to ${APP_LABEL[target]}, as the webhook said`,
+        `Copied the ${listFields(fields)} of ${target === "crm" ? `deal ${pair.crmId}` : `item ${pair.boardsId}`} to ${APP_LABEL[target]}, as the notice said`,
         { crmId: pair.crmId, boardsId: pair.boardsId },
       );
     }
@@ -911,7 +926,7 @@ export class SyncEngine {
         yield* this.say(
           "catch-up",
           "warn",
-          `Catch-up couldn't read ${APP_LABEL[app]}. It will try again later.`,
+          `The 10-minute check couldn't reach ${APP_LABEL[app]}. It will try again next time.`,
         );
         return queued;
       }
@@ -929,7 +944,7 @@ export class SyncEngine {
       yield* this.say(
         "catch-up",
         "warn",
-        `Catch-up found ${queued} change${queued === 1 ? "" : "s"} that no webhook reported. Syncing ${queued === 1 ? "it" : "them"} now.`,
+        `The 10-minute check found ${queued} change${queued === 1 ? "" : "s"} nobody reported. Copying ${queued === 1 ? "it" : "them"} now.`,
       );
     }
     return queued;
@@ -953,7 +968,7 @@ export class SyncEngine {
       yield* this.say(
         "check",
         "warn",
-        "The nightly check couldn't read both apps. It will run again.",
+        "The nightly check couldn't reach both apps. It will run again.",
       );
       return report;
     }
@@ -1009,7 +1024,7 @@ export class SyncEngine {
     yield* this.say(
       "check",
       report.queued === 0 && dup === 0 ? "good" : "warn",
-      `Nightly check: compared ${report.compared} deals. ${report.queued === 0 ? "Everything matched." : `${report.queued} needed syncing.`}${dup > 0 ? ` ${dup} deal${dup === 1 ? " has" : "s have"} duplicate board items, for a person to merge.` : ""}`,
+      `Nightly check: compared ${report.compared} deals. ${report.queued === 0 ? "Everything matched." : `${report.queued} needed syncing.`}${dup > 0 ? ` ${dup} deal${dup === 1 ? " has" : "s have"} two items on the project board, for a person to merge.` : ""}`,
     );
     return report;
   }
@@ -1024,7 +1039,7 @@ export class SyncEngine {
       if (at < this.pausedUntil[app]) {
         return fail({
           kind: "again",
-          reason: `${capitalise(name)} asked the sync to wait`,
+          reason: `${capitalise(name)} asked Bothways to wait`,
           at: this.pausedUntil[app],
         });
       }
@@ -1035,7 +1050,7 @@ export class SyncEngine {
       this.stats.noAnswer++;
       return fail({
         kind: "retry",
-        reason: `No answer from ${name}`,
+        reason: `No reply from ${name}`,
         detail: `${what}: timed out`,
       });
     }
@@ -1059,7 +1074,7 @@ export class SyncEngine {
           yield* this.say(
             "waiting",
             "warn",
-            `${capitalise(name)} said it is busy. Pausing all requests to it for ${seconds} s.`,
+            `${capitalise(name)} said it's busy. Pausing everything sent to it for ${seconds} s, as asked.`,
             {
               app,
               detail: `${what}: 429 Too Many Requests, Retry-After: ${seconds}`,
@@ -1069,7 +1084,7 @@ export class SyncEngine {
       }
       return fail({
         kind: "retry",
-        reason: `${capitalise(name)} said it is busy`,
+        reason: `${capitalise(name)} said it's busy`,
         detail: `${what}: 429 Too Many Requests${Number.isFinite(seconds) ? `, Retry-After: ${seconds}` : ""}`,
         ...(Number.isFinite(seconds) ? { retryAfterMs: seconds * 1000 } : {}),
       });
@@ -1078,7 +1093,7 @@ export class SyncEngine {
       this.stats.serverErrors++;
       return fail({
         kind: "retry",
-        reason: `${capitalise(name)} had an error`,
+        reason: `${capitalise(name)} had a problem`,
         detail: `${what}: ${response.status}`,
       });
     }
@@ -1112,7 +1127,7 @@ export class SyncEngine {
       yield* this.say(
         "changed-meanwhile",
         "info",
-        `Someone changed it in ${APP_LABEL[app]} while the sync was working. Reading it again.`,
+        `Someone edited it in ${APP_LABEL[app]} while Bothways was copying. Reading it again so their edit isn't lost.`,
         { app, ...(app === "crm" ? { crmId: record.id } : { boardsId: record.id }) },
       );
       return fail({ kind: "again", reason: "changed meanwhile", at: undefined });
@@ -1174,6 +1189,29 @@ export class SyncEngine {
   }
 }
 
+/** What each kind of notice means, in plain words. */
+const NOTICE: Record<string, string> = {
+  "deal.created": "a deal was added",
+  "deal.updated": "a deal changed",
+  "deal.deleted": "a deal was deleted",
+  "item.created": "an item was added",
+  "item.updated": "an item changed",
+  "item.archived": "an item was archived",
+};
+
+/** Why a record waits for a person when one app holds a value the other can't take. */
+function mappingReason(error: MappingError): string {
+  const value = `"${error.value}"`;
+  if (error.field === "stage") {
+    return error.app === "boards"
+      ? `The project board's status ${value} doesn't match any CRM stage`
+      : `The CRM's stage ${value} doesn't match any status on the project board`;
+  }
+  if (error.field === "owner") return `${value} isn't set up as a person in both apps`;
+  if (error.field === "amount") return `The amount ${value} isn't a number`;
+  return `${capitalise(APP_LABEL[error.app])} has ${FIELD_LABEL[error.field]} ${value}, which the other app can't take`;
+}
+
 function busy(): Outcome {
   return { kind: "again", reason: "Another change to this deal is in progress" };
 }
@@ -1187,18 +1225,22 @@ function unexpected(app: AppName, response: HttpResponse): Outcome {
   }
   const name = APP_LABEL[app];
   if (response.status === 401 || response.status === 403) {
-    return { kind: "hold", reason: `${capitalise(name)} refused access`, detail: message };
+    return {
+      kind: "hold",
+      reason: `${capitalise(name)} refused access: its login needs renewing`,
+      detail: message,
+    };
   }
   if (response.status === 400 || response.status === 422) {
     return {
       kind: "hold",
-      reason: `${capitalise(name)} rejected the data: ${message}`,
+      reason: `${capitalise(name)} refused the change: ${message}`,
       detail: `${response.status}`,
     };
   }
   return {
     kind: "retry",
-    reason: `${capitalise(name)} answered ${response.status}`,
+    reason: `${capitalise(name)} had a problem (${response.status})`,
     detail: message,
   };
 }

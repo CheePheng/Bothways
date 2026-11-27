@@ -28,12 +28,12 @@ six invariants are checked:
 
 | Invariant | Meaning |
 | --- | --- |
-| No duplicates or orphans | Every open deal has exactly one board item, and every board item belongs to exactly one open deal. |
+| No duplicates, nothing left behind | Every open deal has exactly one item on the project board, and the board has nothing extra. |
 | Both apps match | Each deal's name, amount, stage, close date and owner are the same in both apps. |
 | No lost edits | For every field, the latest edit anyone made, in either app, is the value both apps end with. |
-| It goes quiet | Once the failures stop, the sync finishes instead of bouncing updates back and forth. |
-| No forged data | Values from forged webhooks never reach either app. |
-| Never blocked | Neither app ever blocked the sync for ignoring its rate limits. |
+| It finishes its work | Once the trouble stops, Bothways finishes instead of copying the same change back and forth. |
+| Fake notices change nothing | Values from forged webhooks never reach either app. |
+| Never blocked by an app | Neither app ever blocked the sync for ignoring its rate limits. |
 
 With every safeguard on, all 2,000 runs keep all six. Across them, people made 135,372 changes,
 including 6,343 clashing edits to the same field in both apps, and 398 creates lost their answer.
@@ -42,16 +42,16 @@ The first 300 scenarios are then run again with each of the ten safeguards switc
 
 | Without | Runs that went wrong (of 300) | Mostly |
 | --- | --- | --- |
-| Recognise its own changes | 299 | never went quiet (296), edits lost (282) |
-| Remember what it created | 295 | duplicates or orphans (295) |
-| Read the latest record, not the webhook | 147 | edits lost (147) |
-| Catch up on missed changes | 78 | apps left different (60), edits lost (60) |
-| Merge field by field | 66 | edits lost (66) |
-| Don't overwrite a newer change | 28 | edits lost (28) |
+| Don't bounce changes back | 299 | never finished (296), edits lost (282) |
+| Never add a deal twice | 295 | duplicates or leftovers (295) |
+| Always read the latest version | 147 | edits lost (147) |
+| Double-check every 10 minutes | 78 | apps left different (60), edits lost (60) |
+| Keep both people's edits | 66 | edits lost (66) |
+| Never overwrite a newer edit | 28 | edits lost (28) |
 | One change per deal at a time | 21 | edits lost (17), duplicates (5) |
-| Wait when asked, and back off | 18 | blocked by an app (18) |
-| Check each webhook is genuine | 0 | nothing breaks; 1% more requests |
-| Skip repeated webhooks | 0 | nothing breaks; 3% more requests |
+| Slow down when an app is busy | 18 | blocked by an app (18) |
+| Ignore fake notices | 0 | nothing breaks; 1% more requests |
+| Ignore repeated notices | 0 | nothing breaks; 3% more requests |
 
 The last two only save work: because the sync re-reads every record, a forged or repeated webhook
 can't change data. The runs are deterministic, so CI regenerates `data/proof.json` and fails if

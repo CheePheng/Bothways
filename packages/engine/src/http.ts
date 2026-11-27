@@ -3,7 +3,7 @@ export type AppName = "crm" | "boards";
 
 export const APPS: readonly AppName[] = ["crm", "boards"];
 
-export const APP_LABEL: Record<AppName, string> = { crm: "the CRM", boards: "the boards" };
+export const APP_LABEL: Record<AppName, string> = { crm: "the CRM", boards: "the project board" };
 
 export function otherApp(app: AppName): AppName {
   return app === "crm" ? "boards" : "crm";

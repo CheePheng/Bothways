@@ -1,8 +1,8 @@
 import type { AppName, Deal, Field, Mapping, Stage as StageName } from "@bothways/engine";
-import { STAGES } from "@bothways/engine";
+import { parseAmount, STAGES } from "@bothways/engine";
 import type { Wire, World } from "@bothways/sim";
 import { useLayoutEffect, useRef } from "react";
-import { clock, initials, money, shortDate } from "./format";
+import { initials, money, shortDate } from "./format";
 import type { Row, RowState } from "./rows";
 
 const HEAD = 92;
@@ -41,7 +41,7 @@ function CrmRow({ row, m, onEdit }: { row: Row; m: Mapping; onEdit: (e: Edit) =>
   if (row.state === "duplicate") {
     return (
       <div className="flex h-full items-center px-4 text-[0.875rem] text-bad">
-        No deal: a second board item for one deal
+        Extra: a second board item for the same deal
       </div>
     );
   }
@@ -91,7 +91,7 @@ function BoardsRow({ row, m, onEdit }: { row: Row; m: Mapping; onEdit: (e: Edit)
   if (!item) {
     return (
       <div className="flex h-full items-center px-4 text-[0.875rem] italic text-ink-faint">
-        {row.state === "deleted" ? "Archived" : "Not on the boards yet"}
+        {row.state === "deleted" ? "Archived" : "Not on the board yet"}
       </div>
     );
   }
@@ -113,7 +113,7 @@ function BoardsRow({ row, m, onEdit }: { row: Row; m: Mapping; onEdit: (e: Edit)
         </span>
       </span>
       <span className={cell(diff, "amount", "tnum text-right")}>
-        {b ? money(b.amount) : item.columns.deal_value}
+        {money(b ? b.amount : (parseAmount(item.columns.deal_value) ?? 0))}
       </span>
       <span className={cell(diff, "closeDate", "tnum")}>{shortDate(item.columns.due)}</span>
       <span
@@ -146,7 +146,7 @@ function AppWindow({
   const crm = app === "crm";
   const count = rows.filter((r) => (crm ? r.deal && !r.deal.archived : r.item)).length;
   return (
-    <section className="window overflow-hidden" aria-label={crm ? "Sales CRM" : "Project boards"}>
+    <section className="window overflow-hidden" aria-label={crm ? "Sales CRM" : "Project board"}>
       <header className="flex h-[3.75rem] items-center gap-3 border-b border-line-soft px-4">
         <span
           className={`grid size-8 shrink-0 place-items-center rounded-md text-[0.8125rem] font-extrabold text-white ${crm ? "bg-crm" : "bg-boards"}`}
@@ -155,10 +155,10 @@ function AppWindow({
           {crm ? "S" : "P"}
         </span>
         <div className="min-w-0 leading-tight">
-          <h2 className="font-bold">{crm ? "Sales CRM" : "Project boards"}</h2>
+          <h2 className="font-bold">{crm ? "Sales CRM" : "Project board"}</h2>
           <p className="text-[0.8125rem] text-ink-soft">
             {count} {crm ? (count === 1 ? "deal" : "deals") : count === 1 ? "item" : "items"}, used
-            by {crm ? "sales" : "delivery"}
+            by {crm ? "the sales team" : "the delivery team"}
           </p>
         </div>
         <button
@@ -166,7 +166,7 @@ function AppWindow({
           onClick={onNew}
           className={`ml-auto rounded-md border px-2.5 py-1 text-[0.8125rem] font-semibold ${crm ? "border-crm/30 text-crm hover:bg-crm-wash" : "border-boards/30 text-boards hover:bg-boards-wash"}`}
         >
-          {crm ? "New deal" : "New item"}
+          {crm ? "Add a deal" : "Add an item"}
         </button>
       </header>
       <div
@@ -337,11 +337,11 @@ const NODE: Record<RowState, { className: string; label: string }> = {
   "in-step": { className: "bg-clear", label: "In step" },
   queued: { className: "bg-amber", label: "Queued" },
   working: { className: "bg-amber animate-pulse", label: "Syncing" },
-  waiting: { className: "bg-transparent ring-2 ring-amber", label: "Waiting to retry" },
+  waiting: { className: "bg-transparent ring-2 ring-amber", label: "Waiting to try again" },
   held: { className: "bg-stop rounded-[2px]", label: "Needs a person" },
   differs: { className: "bg-stop", label: "Different in the two apps" },
   "only-crm": { className: "bg-stop", label: "Only in the CRM" },
-  "only-boards": { className: "bg-stop", label: "Only on the boards" },
+  "only-boards": { className: "bg-stop", label: "Only on the board" },
   duplicate: { className: "bg-stop", label: "Duplicate" },
   deleted: { className: "bg-stop", label: "Deleted in the CRM" },
 };
@@ -378,30 +378,30 @@ export function updateTraffic(
 function syncStatus(world: World, now: number): string {
   if (!world.runner.up) {
     return world.downUntil
-      ? `Down. Restarts in ${Math.max(1, Math.ceil((world.downUntil - now) / 1000))} s`
-      : "Down";
+      ? `Restarting, back in ${Math.max(1, Math.ceil((world.downUntil - now) / 1000))} s`
+      : "Stopped";
   }
   const paused = (["crm", "boards"] as const).find((app) => world.engine.pausedUntil[app] > now);
   if (paused) {
     const s = Math.ceil((world.engine.pausedUntil[paused] - now) / 1000);
-    return `Paused for ${s} s: ${paused === "crm" ? "the CRM" : "the boards"} asked`;
+    return `Waiting ${s} s: ${paused === "crm" ? "the CRM" : "the board"} is busy`;
   }
   const running = world.engine.runningCount();
   const queued = world.engine.store.queue.length;
-  if (running > 0) return `Working on ${running} change${running === 1 ? "" : "s"}`;
-  if (queued > 0) return `${queued} change${queued === 1 ? "" : "s"} waiting to retry`;
-  return "Idle, listening";
+  if (running > 0) return `Copying ${running} change${running === 1 ? "" : "s"}`;
+  if (queued > 0) return `${queued} change${queued === 1 ? "" : "s"} waiting to try again`;
+  return "Watching for changes";
 }
 
 function Strip({ rows, world, traffic }: { rows: Row[]; world: World; traffic: Traffic }) {
   const global = traffic.packets.filter((p) => p.row === null);
   return (
-    <section className="strip relative rounded-[10px] px-0" aria-label="The sync between the apps">
+    <section className="strip relative rounded-[10px] px-0" aria-label="Bothways, between the apps">
       <div
         className="relative flex flex-col items-center justify-center px-2 text-center"
         style={{ height: HEAD }}
       >
-        <p className="font-bold leading-tight">The sync</p>
+        <p className="font-bold leading-tight">Bothways</p>
         <p className="text-[0.75rem] leading-snug text-track" aria-live="polite">
           {syncStatus(world, world.now)}
         </p>
@@ -442,7 +442,7 @@ function Card({ row, m, onEdit }: { row: Row; m: Mapping; onEdit: (e: Edit) => v
     if (!d) {
       return (
         <p className="py-1.5 text-[0.8125rem] italic text-ink-faint">
-          {app === "crm" ? "Not in the CRM yet" : "Not on the boards yet"}
+          {app === "crm" ? "Not in the CRM yet" : "Not on the board yet"}
         </p>
       );
     }
@@ -454,7 +454,7 @@ function Card({ row, m, onEdit }: { row: Row; m: Mapping; onEdit: (e: Edit) => v
         className="grid w-full grid-cols-[4.2rem_minmax(0,1fr)_auto] items-baseline gap-2 py-1.5 text-left text-[0.8125rem]"
       >
         <span className={`font-semibold ${app === "crm" ? "text-crm" : "text-boards"}`}>
-          {app === "crm" ? "CRM" : "Boards"}
+          {app === "crm" ? "CRM" : "Board"}
         </span>
         <span className="truncate">
           <span className={row.diff.has("stage") ? "differs" : ""}>{m.boardsLabel[d.stage]}</span>
@@ -518,14 +518,14 @@ export function Stage({
             onClick={() => onNew("crm")}
             className="rounded-md border border-crm/30 bg-paper px-2.5 py-1 text-[0.8125rem] font-semibold text-crm"
           >
-            New deal in the CRM
+            Add a deal in the CRM
           </button>
           <button
             type="button"
             onClick={() => onNew("boards")}
             className="rounded-md border border-boards/30 bg-paper px-2.5 py-1 text-[0.8125rem] font-semibold text-boards"
           >
-            New item on the boards
+            Add an item to the board
           </button>
         </div>
         <ul className="grid gap-2">
@@ -534,16 +534,16 @@ export function Stage({
           ))}
         </ul>
       </div>
-      <p className="mt-2 hidden text-[0.75rem] text-ink-soft lg:block">
-        On the strip:{" "}
-        <span className="mx-1 inline-block size-2 rounded-full bg-[#7f9bf5] align-middle" /> an
-        update from the CRM,{" "}
+      <p className="mt-2 hidden text-[0.8125rem] text-ink-soft lg:block">
+        Each dot is a change on its way:{" "}
+        <span className="mx-1 inline-block size-2 rounded-full bg-[#7f9bf5] align-middle" /> from
+        the CRM,{" "}
         <span className="mx-1 inline-block size-2 rounded-full bg-[#45c7b6] align-middle" /> from
-        the boards,{" "}
-        <span className="mx-1 inline-block size-2 rounded-full bg-[#9aa7a3] align-middle" /> the
-        sync asking an app,{" "}
+        the project board,{" "}
+        <span className="mx-1 inline-block size-2 rounded-full bg-[#9aa7a3] align-middle" />{" "}
+        Bothways checking an app,{" "}
         <span className="mx-1 inline-block size-2 rounded-full bg-stop align-middle" /> lost or
-        refused. Clock: <span className="tnum">{clock(world.now)}</span>
+        blocked.
       </p>
     </>
   );

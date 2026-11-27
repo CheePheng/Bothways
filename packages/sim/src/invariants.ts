@@ -14,37 +14,37 @@ import type { HumanEdit, World } from "./world.js";
 
 export const INVARIANTS = {
   "one-to-one": {
-    label: "No duplicates or orphans",
-    broken: "duplicates or orphans",
+    label: "No duplicates, nothing left behind",
+    broken: "deals were duplicated or left behind",
     meaning:
-      "Every open deal has exactly one board item, and every board item belongs to exactly one open deal.",
+      "Every open deal has exactly one item on the project board, and the board has nothing extra.",
   },
   "in-step": {
     label: "Both apps match",
-    broken: "apps left different",
+    broken: "the two apps ended up different",
     meaning: "Each deal's name, amount, stage, close date and owner are the same in both apps.",
   },
   "no-lost-edits": {
     label: "No lost edits",
-    broken: "edits lost",
+    broken: "people's edits were lost",
     meaning:
       "For every field, the latest edit anyone made, in either app, is the value both apps end with.",
   },
   settles: {
-    label: "It goes quiet",
-    broken: "never went quiet",
+    label: "It finishes its work",
+    broken: "it kept copying changes back and forth",
     meaning:
-      "Once the failures stop, the sync finishes its work instead of bouncing updates back and forth.",
+      "Once the trouble stops, Bothways finishes instead of copying the same change back and forth.",
   },
   "no-forged-data": {
-    label: "No forged data",
-    broken: "forged data written",
-    meaning: "Values from forged webhooks never reach either app.",
+    label: "Fake notices change nothing",
+    broken: "fake data got in",
+    meaning: "Values from fake notices never reach either app.",
   },
   polite: {
-    label: "Never blocked",
-    broken: "blocked by an app",
-    meaning: "Neither app ever blocked the sync for ignoring its rate limits.",
+    label: "Never blocked by an app",
+    broken: "an app blocked it for sending too much",
+    meaning: "Neither app ever blocked Bothways for sending too much while it was busy.",
   },
 } as const;
 
@@ -99,7 +99,7 @@ export function checkInvariants(world: World, settled: boolean): Violation[] {
     if (!item.columns.crm_id) {
       out.push({
         invariant: "one-to-one",
-        text: `Board item "${item.name}" (${item.id}) isn't linked to any deal.`,
+        text: `The board item "${item.name}" (${item.id}) isn't linked to any deal.`,
       });
     } else if (!deal) {
       out.push({
@@ -207,7 +207,7 @@ export function checkInvariants(world: World, settled: boolean): Violation[] {
   if (!settled) {
     out.push({
       invariant: "settles",
-      text: "After the failures stopped, the sync was still busy: it never went quiet.",
+      text: "After the trouble stopped, Bothways was still copying changes back and forth: it never finished.",
     });
   }
 
@@ -218,7 +218,7 @@ export function checkInvariants(world: World, settled: boolean): Violation[] {
   if (forged > 0) {
     out.push({
       invariant: "no-forged-data",
-      text: `A forged webhook's amount (RM 13) was written ${forged} time${forged === 1 ? "" : "s"}.`,
+      text: `A fake notice's amount (RM 13) was written ${forged} time${forged === 1 ? "" : "s"}.`,
     });
   }
 
@@ -226,7 +226,7 @@ export function checkInvariants(world: World, settled: boolean): Violation[] {
   if (blocks > 0) {
     out.push({
       invariant: "polite",
-      text: `An app blocked the sync ${blocks} time${blocks === 1 ? "" : "s"} for ignoring its rate limits.`,
+      text: `An app blocked Bothways ${blocks} time${blocks === 1 ? "" : "s"} for sending too much while it was busy.`,
     });
   }
   return out;

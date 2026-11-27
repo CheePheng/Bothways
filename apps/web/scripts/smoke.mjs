@@ -1,6 +1,7 @@
 /**
- * Drives the built demo in a browser at desktop and phone sizes: it must start in step, survive
- * every break button, end in step again after catch-up, and log no errors.
+ * Drives the built demo in a browser at desktop and phone sizes: it must start in sync, survive
+ * every "What happens if" situation (answering the decision it asks for), be back in sync after
+ * fast-forwarding to the 10-minute check, and log no errors.
  *
  *   npm run e2e -w @bothways/web -- http://localhost:4173/
  *
@@ -13,17 +14,19 @@ const url = process.argv[2] ?? "http://localhost:4173/";
 const out = "test-results/smoke";
 mkdirSync(out, { recursive: true });
 
-const BUTTONS = [
-  "Send an update twice",
-  "Deliver updates out of order",
-  "Lose an update",
-  "Send a forged update",
-  "Lose an app's answer",
-  "Overload the boards",
-  "Take the boards down for 2 minutes",
-  "Edit both apps at once",
-  "Crash the sync mid-job",
+const SITUATIONS = [
+  "Two people edit the same deal",
+  "The project board goes offline",
+  "A save gets cut off",
+  "The board gets overloaded",
+  "Someone renames a status",
+  "A change notice goes missing",
+  "A notice arrives twice",
+  "Notices arrive out of order",
+  "Someone sends a fake notice",
+  "Bothways restarts mid-copy",
 ];
+const IN_SYNC = /^All \d+ deals are in sync$/;
 
 const browser = await chromium.launch(process.env.CI ? {} : { channel: "msedge" });
 const problems = [];
@@ -41,34 +44,42 @@ for (const [name, width, height] of [
   const status = () =>
     page
       .locator("p[aria-live=polite]")
-      .filter({ hasText: /In step|Catching up|Out of step|Needs a person|down/ })
+      .filter({ hasText: /in sync|differ|decision|restarting|Copying|match/ })
       .first()
       .textContent()
       .then((text) => (text ?? "").trim());
+  const fastForward = () => page.getByRole("button", { name: "Fast-forward 10 minutes" }).first().click();
 
   const first = await status();
-  if (!/^In step: all \d+ deals match$/.test(first)) problems.push(`${name}: starts as "${first}"`);
+  if (!IN_SYNC.test(first)) problems.push(`${name}: starts as "${first}"`);
   await page.screenshot({ path: `${out}/${name}-start.png` });
 
-  await page.getByRole("button", { name: "60×" }).click();
-  for (const label of BUTTONS) {
-    await page.getByRole("button", { name: label, exact: true }).click();
-    await page.waitForTimeout(300);
+  for (const title of SITUATIONS) {
+    await page.getByRole("button", { name: new RegExp(`^${title}`) }).click();
+    await page.waitForTimeout(400);
   }
-  await page.waitForTimeout(4_000);
-  await page.getByRole("button", { name: "Skip to the next catch-up" }).click();
+  await page.waitForTimeout(2_000);
+  await fastForward();
+  await page.waitForTimeout(500);
+
+  // Renaming a status asks for a decision; answer it.
+  const decide = page.getByRole("button", { name: "Use this status" });
+  if ((await decide.count()) === 0) problems.push(`${name}: no decision was asked for`);
+  else await decide.click();
+  await page.waitForTimeout(1_000);
+  await fastForward();
 
   let last = "";
   for (let i = 0; i < 40; i++) {
     last = await status();
-    if (/^In step: all \d+ deals match$/.test(last)) break;
+    if (IN_SYNC.test(last)) break;
     await page.waitForTimeout(500);
   }
-  if (!/^In step: all \d+ deals match$/.test(last)) problems.push(`${name}: ends as "${last}"`);
+  if (!IN_SYNC.test(last)) problems.push(`${name}: ends as "${last}"`);
   await page.screenshot({ path: `${out}/${name}-end.png`, fullPage: true });
 
-  const proof = await page.getByRole("heading", { name: /^Tested on [\d,]+ random runs$/ }).count();
-  if (proof !== 1) problems.push(`${name}: the proof section is missing`);
+  const proof = await page.getByRole("heading", { name: /^Tested on [\d,]+ simulated work sessions$/ }).count();
+  if (proof !== 1) problems.push(`${name}: the reliability section is missing`);
   await page.close();
 }
 
@@ -77,4 +88,4 @@ if (problems.length > 0) {
   console.error(problems.join("\n"));
   process.exit(1);
 }
-console.log("smoke test passed: desktop and phone, every break button, back in step");
+console.log("smoke test passed: desktop and phone, every situation, back in sync");

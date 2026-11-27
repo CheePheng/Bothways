@@ -49,7 +49,7 @@
   "safeguards": [
     {
       "id": "verifySignatures",
-      "label": "Check each webhook is genuine",
+      "label": "Ignore fake notices",
       "protects": "cost",
       "runs": 300,
       "failedRuns": 0,
@@ -68,7 +68,7 @@
     },
     {
       "id": "dedupeEvents",
-      "label": "Skip repeated webhooks",
+      "label": "Ignore repeated notices",
       "protects": "cost",
       "runs": 300,
       "failedRuns": 0,
@@ -87,7 +87,7 @@
     },
     {
       "id": "fetchLatest",
-      "label": "Read the latest record, not the webhook",
+      "label": "Always read the latest version",
       "protects": "data",
       "runs": 300,
       "failedRuns": 147,
@@ -118,7 +118,7 @@
         "settles": {
           "seed": 46,
           "invariant": "settles",
-          "text": "After the failures stopped, the sync was still busy: it never went quiet."
+          "text": "After the trouble stopped, Bothways was still copying changes back and forth: it never finished."
         }
       },
       "requests": 350087,
@@ -160,7 +160,7 @@
     },
     {
       "id": "echoSuppression",
-      "label": "Recognise its own changes",
+      "label": "Don't bounce changes back",
       "protects": "data",
       "runs": 300,
       "failedRuns": 299,
@@ -186,12 +186,12 @@
         "settles": {
           "seed": 1,
           "invariant": "settles",
-          "text": "After the failures stopped, the sync was still busy: it never went quiet."
+          "text": "After the trouble stopped, Bothways was still copying changes back and forth: it never finished."
         },
         "one-to-one": {
           "seed": 15,
           "invariant": "one-to-one",
-          "text": "Board item \"Orchid Freight rollout\" (I-5014) isn't linked to any deal."
+          "text": "The board item \"Orchid Freight rollout\" (I-5014) isn't linked to any deal."
         },
         "in-step": {
           "seed": 15,
@@ -204,7 +204,7 @@
     },
     {
       "id": "fieldMerge",
-      "label": "Merge field by field",
+      "label": "Keep both people's edits",
       "protects": "data",
       "runs": 300,
       "failedRuns": 66,
@@ -233,7 +233,7 @@
     },
     {
       "id": "idempotentCreate",
-      "label": "Remember what it created",
+      "label": "Never add a deal twice",
       "protects": "data",
       "runs": 300,
       "failedRuns": 295,
@@ -272,7 +272,7 @@
     },
     {
       "id": "conditionalWrites",
-      "label": "Don't overwrite a newer change",
+      "label": "Never overwrite a newer edit",
       "protects": "data",
       "runs": 300,
       "failedRuns": 28,
@@ -301,7 +301,7 @@
     },
     {
       "id": "backoff",
-      "label": "Wait when asked, and back off",
+      "label": "Slow down when an app is busy",
       "protects": "apps",
       "runs": 300,
       "failedRuns": 18,
@@ -316,13 +316,13 @@
       "example": {
         "seed": 32,
         "invariant": "polite",
-        "text": "An app blocked the sync 1 time for ignoring its rate limits."
+        "text": "An app blocked Bothways 1 time for sending too much while it was busy."
       },
       "examples": {
         "polite": {
           "seed": 32,
           "invariant": "polite",
-          "text": "An app blocked the sync 1 time for ignoring its rate limits."
+          "text": "An app blocked Bothways 1 time for sending too much while it was busy."
         }
       },
       "requests": 133893,
@@ -330,7 +330,7 @@
     },
     {
       "id": "catchUp",
-      "label": "Catch up on missed changes",
+      "label": "Double-check every 10 minutes",
       "protects": "data",
       "runs": 300,
       "failedRuns": 78,

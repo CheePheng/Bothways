@@ -7,7 +7,7 @@
  */
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { INVARIANTS, prove } from "@bothways/sim";
+import { prove } from "@bothways/sim";
 
 const RUNS = 2_000;
 const PER_SAFEGUARD = 300;
@@ -40,7 +40,7 @@ console.log(
 for (const s of report.safeguards) {
   const failures = Object.entries(s.byInvariant)
     .filter(([, n]) => n > 0)
-    .map(([id, n]) => `${INVARIANTS[id as keyof typeof INVARIANTS].broken} in ${n}`)
+    .map(([id, n]) => `${id} ${n}`)
     .join(", ");
   const extra = Math.round((s.requests / s.baselineRequests - 1) * 100);
   console.log(

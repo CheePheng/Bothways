@@ -23,12 +23,16 @@ frame-ancestors.
   runbook), `docs/images/demo.png`, CI workflow (lint, typecheck, tests, proof regenerate and
   compare, build, smoke), `npm run replay`. Lint clean, production build OK.
 
+- 2026-11-27, later: the page was rewritten for non-technical visitors, as if for a client: a brief,
+  plain status, "What happens if…?" situations with outcomes in plain words, a "Needs your
+  decision" box (a renamed board status, fixed by choosing the matching status), the test results
+  as plain reliability findings, and the technical detail in "For engineers". Log messages and
+  protection names are plain words now (proof regenerated; same numbers).
+
 ### Not done
 
-- Nothing is committed. CI has never run (no repository yet).
-- Not deployed. Planned address: https://bothways.doctorwilddoctorwild.workers.dev
-- `REPO_URL` in `apps/web/src/How.tsx` is empty until the repository exists (it hides the code
-  and document links).
+- Public at github.com/CheePheng/Bothways, CI green; deployed at
+  https://bothways.doctorwilddoctorwild.workers.dev.
 
 ### Next
 

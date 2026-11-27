@@ -398,7 +398,7 @@ export class BoardsApp {
     }
     if (input.name !== undefined && !input.name.trim()) return "name can't be empty";
     if (c.status !== undefined && !this.options.labels.includes(c.status)) {
-      return `unknown status label "${c.status}"`;
+      return `there's no status called "${c.status}" on this board`;
     }
     if (c.deal_value !== undefined && parseAmount(c.deal_value) === null) {
       return `deal_value "${c.deal_value}" is not a number`;

@@ -12,41 +12,36 @@ function ranked(byInvariant: Record<InvariantId, number>): InvariantId[] {
     .map(([id]) => id);
 }
 
-function topFailures(byInvariant: Record<InvariantId, number>): string {
-  const text = ranked(byInvariant)
-    .slice(0, 2)
-    .map((id) => `${INVARIANTS[id].broken} in ${byInvariant[id]}`)
-    .join("; ");
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
+const byFailures = () => [...proof.safeguards].sort((x, y) => y.failedRuns - x.failedRuns);
+const extraWork = (s: (typeof proof.safeguards)[number]) =>
+  Math.round((s.requests / s.baselineRequests - 1) * 100);
 
-export function Proof() {
+/** The test results, for anyone. */
+export function Reliability() {
   const a = proof.allOn;
   const t = a.totals;
-  const kept = a.runs - a.failedRuns;
-  const rows = [...proof.safeguards].sort((x, y) => y.failedRuns - x.failedRuns);
+  const all = a.runs.toLocaleString("en-MY");
   return (
-    <section id="proof" aria-labelledby="proof-heading" className="scroll-mt-6">
+    <section id="reliability" aria-labelledby="reliability-heading" className="scroll-mt-6">
       <h2
-        id="proof-heading"
+        id="reliability-heading"
         className="text-[2rem] leading-tight font-extrabold tracking-[-0.015em]"
       >
-        Tested on {a.runs.toLocaleString("en-MY")} random runs
+        Tested on {all} simulated work sessions
       </h2>
-      <div className="mt-3 grid gap-x-10 gap-y-4 lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]">
-        <div className="max-w-[64ch] text-[1.0625rem] text-ink-soft">
+      <div className="mt-3 grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]">
+        <div className="max-w-[62ch] text-[1.0625rem] text-ink-soft">
           <p>
-            Each run is {proof.activeMinutes} simulated minutes of people working in both apps while
-            things break at random: webhooks repeat, arrive late or vanish, answers get lost, the
-            apps go down or get busy, the sync crashes, and forged webhooks arrive. Then the trouble
-            stops, the sync catches up, and six rules are checked.
+            In each session, people work in both apps for {proof.activeMinutes} minutes while things
+            go wrong at random: notices get lost, repeated or delayed, replies get cut off, the apps
+            go down or get busy, Bothways restarts, and fake notices arrive. Then the trouble stops
+            and the result is checked.
           </p>
           <p className="mt-3 text-ink">
-            With every safeguard on, {kept === a.runs ? "all" : kept.toLocaleString("en-MY")}{" "}
-            {a.runs.toLocaleString("en-MY")} runs kept all six. Between them, people made{" "}
-            {plural(t.actions, "change")}, {plural(t.conflicts, "clashing edit")} to the same field
-            in both apps, and {plural(t.foundExisting, "create")} lost its answer. Nothing was
-            duplicated and no edit was lost.
+            {a.failedRuns === 0 ? `All ${all}` : (a.runs - a.failedRuns).toLocaleString("en-MY")}{" "}
+            sessions ended with every rule here kept. Between them, people made{" "}
+            {plural(t.actions, "change")}, including {plural(t.conflicts, "clash", "clashes")} where
+            two people edited the same thing at once.
           </p>
         </div>
         <ul className="grid content-start gap-2.5">
@@ -57,11 +52,7 @@ export function Proof() {
               </span>
               <span>
                 <span className="font-bold">{INVARIANTS[id].label}.</span>{" "}
-                <span className="text-ink-soft">{INVARIANTS[id].meaning}</span>{" "}
-                <span className="tnum text-[0.875rem] whitespace-nowrap text-good">
-                  {(a.runs - a.byInvariant[id]).toLocaleString("en-MY")} of{" "}
-                  {a.runs.toLocaleString("en-MY")}
-                </span>
+                <span className="text-ink-soft">{INVARIANTS[id].meaning}</span>
               </span>
             </li>
           ))}
@@ -69,68 +60,85 @@ export function Proof() {
       </div>
 
       <h3 className="mt-12 text-[1.375rem] font-extrabold tracking-[-0.01em]">
-        Switch one safeguard off and runs start to fail
+        Why each protection matters
       </h3>
       <p className="mt-1 max-w-[70ch] text-ink-soft">
-        The first {proof.safeguards[0]?.runs} runs again, each time with one safeguard switched off.
-        Two of them only save work: without them nothing breaks, it just costs more requests.
+        The first {proof.safeguards[0]?.runs} sessions again, each time with one of Bothways'
+        protections switched off. Most of them keep the data right. Two only save work.
       </p>
-      <div className="mt-4 overflow-x-auto rounded-[10px] bg-paper ring-1 ring-line">
-        <table className="w-full min-w-[44rem] text-left text-[0.9375rem]">
-          <thead className="text-[0.8125rem] text-ink-soft">
-            <tr className="border-b border-line-soft">
-              <th className="px-4 py-2.5 font-semibold">Without</th>
-              <th className="w-[14rem] px-4 py-2.5 font-semibold">Runs that went wrong</th>
-              <th className="px-4 py-2.5 font-semibold">What went wrong, for example</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((s) => {
-              const share = s.failedRuns / s.runs;
-              const top = ranked(s.byInvariant)[0];
-              const example = (top && s.examples[top]) ?? s.example;
-              const extra = Math.round((s.requests / s.baselineRequests - 1) * 100);
-              return (
-                <tr key={s.id} className="border-b border-line-soft align-top last:border-b-0">
-                  <td className="px-4 py-3 font-semibold">{s.label}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2.5">
-                      <span className="tnum w-[4.5rem] shrink-0 font-bold">
-                        {s.failedRuns} of {s.runs}
-                      </span>
-                      <span className="h-2 flex-1 rounded-full bg-line-soft" aria-hidden="true">
-                        <span
-                          className={`block h-2 rounded-full ${s.failedRuns > 0 ? "bg-stop" : "bg-clear"}`}
-                          style={{ width: `${Math.max(share * 100, s.failedRuns > 0 ? 2 : 0)}%` }}
-                        />
-                      </span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-ink-soft">
-                    {s.failedRuns === 0 ? (
-                      <>Nothing broke. It cost {extra}% more requests.</>
-                    ) : (
-                      <>
-                        <span className="text-ink">{topFailures(s.byInvariant)}.</span>{" "}
-                        {example && (
-                          <>
-                            Run {example.seed}: {example.text}
-                          </>
-                        )}
-                      </>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <p className="mt-3 max-w-[78ch] text-[0.875rem] text-ink-soft">
-        The runs are deterministic: the same code and seed give the same run, event for event. The
-        build regenerates these numbers on every change and fails if they differ from the ones
-        shown.
-      </p>
+      <ul className="mt-4 grid gap-x-10 gap-y-3 md:grid-cols-2">
+        {byFailures().map((s) => {
+          const top = ranked(s.byInvariant)[0];
+          return (
+            <li key={s.id} className="rounded-lg bg-paper px-4 py-3 ring-1 ring-line">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="font-bold">{s.label}</span>
+                <span className="tnum shrink-0 text-[0.875rem] font-semibold">
+                  {s.failedRuns} of {s.runs} failed without it
+                </span>
+              </div>
+              <span className="mt-2 block h-2 rounded-full bg-line-soft" aria-hidden="true">
+                <span
+                  className={`block h-2 rounded-full ${s.failedRuns > 0 ? "bg-stop" : "bg-clear"}`}
+                  style={{
+                    width: `${Math.max((s.failedRuns / s.runs) * 100, s.failedRuns > 0 ? 2 : 0)}%`,
+                  }}
+                />
+              </span>
+              <p className="mt-1.5 text-[0.875rem] text-ink-soft">
+                {s.failedRuns === 0
+                  ? `Nothing broke without it, but Bothways did ${extraWork(s)}% more work.`
+                  : `Without it, ${top ? INVARIANTS[top].broken : "things went wrong"}.`}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
     </section>
+  );
+}
+
+/** The same results with an example failure for each protection, for engineers. */
+export function ProofDetails() {
+  return (
+    <div className="overflow-x-auto rounded-[10px] bg-paper ring-1 ring-line">
+      <table className="w-full min-w-[44rem] text-left text-[0.9375rem]">
+        <thead className="text-[0.8125rem] text-ink-soft">
+          <tr className="border-b border-line-soft">
+            <th className="px-4 py-2.5 font-semibold">Without</th>
+            <th className="w-[9rem] px-4 py-2.5 font-semibold">Sessions failed</th>
+            <th className="px-4 py-2.5 font-semibold">First failure of the commonest kind</th>
+          </tr>
+        </thead>
+        <tbody>
+          {byFailures().map((s) => {
+            const top = ranked(s.byInvariant)[0];
+            const example = (top && s.examples[top]) ?? s.example;
+            return (
+              <tr key={s.id} className="border-b border-line-soft align-top last:border-b-0">
+                <td className="px-4 py-3 font-semibold">
+                  {s.label}{" "}
+                  <span className="block font-mono text-[0.75rem] font-normal text-ink-soft">
+                    {s.id}
+                  </span>
+                </td>
+                <td className="tnum px-4 py-3">
+                  {s.failedRuns} of {s.runs}
+                </td>
+                <td className="px-4 py-3 text-ink-soft">
+                  {example ? (
+                    <>
+                      Seed {example.seed}: {example.text}
+                    </>
+                  ) : (
+                    <>None. {extraWork(s)}% more requests.</>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
