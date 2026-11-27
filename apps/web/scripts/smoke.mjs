@@ -48,7 +48,8 @@ for (const [name, width, height] of [
       .first()
       .textContent()
       .then((text) => (text ?? "").trim());
-  const fastForward = () => page.getByRole("button", { name: "Fast-forward 10 minutes" }).first().click();
+  const fastForward = () =>
+    page.getByRole("button", { name: "Fast-forward 10 minutes" }).first().click();
 
   const first = await status();
   if (!IN_SYNC.test(first)) problems.push(`${name}: starts as "${first}"`);
@@ -78,7 +79,9 @@ for (const [name, width, height] of [
   if (!IN_SYNC.test(last)) problems.push(`${name}: ends as "${last}"`);
   await page.screenshot({ path: `${out}/${name}-end.png`, fullPage: true });
 
-  const proof = await page.getByRole("heading", { name: /^Tested on [\d,]+ simulated work sessions$/ }).count();
+  const proof = await page
+    .getByRole("heading", { name: /^Tested on [\d,]+ simulated work sessions$/ })
+    .count();
   if (proof !== 1) problems.push(`${name}: the reliability section is missing`);
   await page.close();
 }
