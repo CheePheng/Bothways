@@ -90,6 +90,13 @@ function App() {
     note(on ? `You switched "${label}" back on.` : `You switched off "${label}".`);
   };
 
+  // ?thumb (for a portfolio thumbnail): open on the two apps rather than the headline.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("thumb")) {
+      stageRef.current?.scrollIntoView({ block: "start" });
+    }
+  }, []);
+
   // The guided run: each step makes something happen, then waits while people read.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per step; sim's functions are stable.
   useEffect(() => {
